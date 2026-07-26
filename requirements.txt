@@ -5,3 +5,5 @@ pikepdf
 pypdf
 anthropic
 ocrmypdf
+pymupdf
+python-pptx
