@@ -7,3 +7,6 @@ anthropic
 ocrmypdf
 pymupdf
 python-pptx
+python-docx
+pdfplumber
+openpyxl
