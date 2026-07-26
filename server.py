@@ -1,23 +1,29 @@
-@app.post("/pdf2ppt")
-async def pdf_to_ppt(file: UploadFile = File(...)):
-    import fitz  # PyMuPDF
-    from pptx import Presentation
-    from pptx.util import Inches
+@app.post("/pdf2xls")
+async def pdf_to_xls(file: UploadFile = File(...)):
+    import pdfplumber
+    from openpyxl import Workbook
     d = workdir()
     src = d / "in.pdf"
     save_upload(file, src)
-    doc = fitz.open(str(src))
-    prs = Presentation()
-    prs.slide_width = Inches(13.333)
-    prs.slide_height = Inches(7.5)
-    blank_layout = prs.slide_layouts[6]
-    for page in doc:
-        pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
-        img_path = d / f"page_{page.number}.png"
-        pix.save(str(img_path))
-        slide = prs.slides.add_slide(blank_layout)
-        slide.shapes.add_picture(str(img_path), 0, 0, width=prs.slide_width, height=prs.slide_height)
-    out = d / "converted.pptx"
-    prs.save(str(out))
-    return FileResponse(out, filename="converted.pptx",
-                         media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    wb = Workbook()
+    wb.remove(wb.active)
+    with pdfplumber.open(str(src)) as pdf:
+        for i, page in enumerate(pdf.pages):
+            ws = wb.create_sheet(title=f"Page{i+1}"[:31])
+            tables = page.extract_tables()
+            if tables:
+                row_idx = 1
+                for table in tables:
+                    for row in table:
+                        for col_idx, val in enumerate(row, start=1):
+                            ws.cell(row=row_idx, column=col_idx, value=val)
+                        row_idx += 1
+                    row_idx += 1
+            else:
+                text = page.extract_text() or ""
+                for r, line in enumerate(text.split("\n"), start=1):
+                    ws.cell(row=r, column=1, value=line)
+    out = d / "converted.xlsx"
+    wb.save(str(out))
+    return FileResponse(out, filename="converted.xlsx",
+                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
